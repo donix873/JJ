@@ -3,7 +3,7 @@
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { PGlite } from "@electric-sql/pglite";
-import { readFile, mkdir } from "node:fs/promises";
+import { readFile, readdir, mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 process.env.VITE_SUPABASE_URL = "http://127.0.0.1:54321";
 process.env.VITE_SUPABASE_ANON_KEY = "test-public-key";
@@ -16,9 +16,11 @@ const ids = [1, 2, 3].map((n) => `00000000-0000-0000-0000-00000000000${n}`);
 await db.exec(
   `create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;grant usage on schema auth to authenticated;create publication supabase_realtime;`,
 );
-await db.exec(
-  await readFile("supabase/migrations/202612170001_protocol.sql", "utf8"),
-);
+for (const file of (await readdir("supabase/migrations"))
+  .filter((f) => f.endsWith(".sql"))
+  .sort()) {
+  await db.exec(await readFile(`supabase/migrations/${file}`, "utf8"));
+}
 for (const id of ids) await db.query("insert into auth.users values($1)", [id]);
 await db.query("insert into participants values($1,1),($2,2)", ids.slice(0, 2));
 await db.query("insert into administrators values($1)", [ids[2]]);

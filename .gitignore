@@ -6,3 +6,4 @@ dist/
 artifacts/
 supabase/.temp/
 supabase/.branches/
+!.env.production
