@@ -431,6 +431,16 @@ function Dashboard({ session }) {
     const stage = data.experiment.current_stage;
     const answer = data.answers.find((a) => a.stage === stage);
     const key = `${data.experiment.generation}/${stage}`;
+    const deadline = data.stages.find((s) => s.number === stage)?.deadline;
+    if (
+      local.current.blocked === "EXPIRED" &&
+      Date.parse(deadline) > Date.parse(data.server_time)
+    ) {
+      local.current.blocked = null;
+      setWriteBlocked(false);
+      setError("");
+    }
+
     if (local.current.key !== key) {
       local.current.blocked = null;
       setWriteBlocked(false);
@@ -846,11 +856,19 @@ function Dashboard({ session }) {
   );
 }
 function Admin({ state, refresh }) {
-  const [seconds, setSeconds] = useState("43200"),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function action(action) {
+  const [seconds, setSeconds] = useState("43200");
+  const [hours, setHours] = useState(
+    String(Math.floor(state.experiment.duration_seconds / 3600)),
+  );
+  const [minutes, setMinutes] = useState(
+    String(Math.floor((state.experiment.duration_seconds % 3600) / 60)),
+  );
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function action(action, duration = Number(seconds)) {
     if (
+      action !== "timer" &&
       !confirm(
         action === "reset"
           ? "Барлық жауаптар мен прогресс өшіріледі. Жалғастырасыз ба?"
@@ -859,21 +877,91 @@ function Admin({ state, refresh }) {
     )
       return;
     setBusy(true);
-    const { error } = await supabase.rpc("admin_control", {
-      p_action: action,
-      p_seconds: Number(seconds),
-    });
-    setError(error ? message(error) : "");
-    await refresh();
-    setBusy(false);
+    setError("");
+    setNotice("");
+    try {
+      const { error } = await supabase.rpc("admin_control", {
+        p_action: action,
+        p_seconds: duration,
+      });
+      if (error) throw error;
+      await refresh();
+      if (action === "timer")
+        setNotice("Таймер өзгертілді. Жауаптар сақталды.");
+    } catch (error) {
+      setError(message(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  function setTimer(event) {
+    event.preventDefault();
+    const total = Number(hours) * 3600 + Number(minutes) * 60;
+    if (!Number.isInteger(total) || total < 60 || total > 604800) {
+      setError("1 минуттан 168 сағатқа дейінгі уақытты таңдаңыз.");
+      return;
+    }
+    action("timer", total);
   }
   return (
     <div className="admin">
       <h1>Экспериментті басқару</h1>
       <p>
-        Кезең {state.experiment.current_stage} · {state.progress.length} / 6 ·{" "}
-        {state.experiment.duration_seconds === 60 ? "TEST" : "LIVE"}
+        Кезең {state.experiment.current_stage} · {state.progress.length} / 6
       </p>
+      <form className="timer-settings" onSubmit={setTimer}>
+        <h2>Қалған уақытты өзгерту</h2>
+        <p>
+          Жаңа уақыт осы сәттен бастап есептеледі. Екі қатысушыға да ортақ.
+          Жауаптар сақталады. Келесі кезеңдерге де осы ұзақтық беріледі.
+        </p>
+        <div className="timer-fields">
+          <label>
+            Сағат
+            <input
+              type="number"
+              min="0"
+              max="168"
+              step="1"
+              required
+              value={hours}
+              onChange={(e) => setHours(e.target.value)}
+            />
+          </label>
+          <label>
+            Минут
+            <input
+              type="number"
+              min="0"
+              max="59"
+              step="1"
+              required
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value)}
+            />
+          </label>
+        </div>
+        <Button disabled={busy || state.experiment.final_open}>
+          ТАЙМЕРДІ ӨЗГЕРТУ
+        </Button>
+        {state.experiment.final_open && (
+          <p>
+            Эксперимент аяқталды. Жаңа эксперимент үшін прогресті қайта
+            бастаңыз.
+          </p>
+        )}
+      </form>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <hr className="admin-divider" />
       <label>
         Қайта басталғаннан кейінгі таймер
         <select value={seconds} onChange={(e) => setSeconds(e.target.value)}>
@@ -887,8 +975,6 @@ function Admin({ state, refresh }) {
       <button disabled={busy} onClick={() => action("final")}>
         ФИНАЛДЫ ТЕСТ ҮШІН АШУ
       </button>
-      <p className="error">{error}</p>
-      <p>Тесттен кейін 12 сағатты таңдап, прогресті қайта бастаңыз.</p>
     </div>
   );
 }

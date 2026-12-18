@@ -6,6 +6,7 @@ export const supabase = configured ? createClient(url, key) : null;
 export function message(error) {
   const text = error?.message || "";
   const errors = {
+    INVALID_DURATION: "1 минуттан 168 сағатқа дейінгі уақытты таңдаңыз.",
     EXPIRED: "Уақыт аяқталды. Жауап жіберу жабық.",
     LOCKED: "Бұл кезең әлі ашылған жоқ.",
     CONFLICT: "Жауап басқа терезеде өзгертілді. Сақталған нұсқаны тексеріңіз.",

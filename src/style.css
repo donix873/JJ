@@ -1510,3 +1510,26 @@ blockquote {
     scroll-behavior: auto !important;
   }
 }
+
+.timer-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.timer-settings {
+  border: 1px dashed #555;
+  padding: 22px;
+  margin: 28px 0;
+}
+.timer-settings h2 {
+  margin-top: 0;
+  font-size: 20px;
+}
+.timer-settings p {
+  font-size: 12px;
+}
+.admin-divider {
+  border: 0;
+  border-top: 1px dashed #444;
+  margin: 32px 0;
+}

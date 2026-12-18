@@ -286,3 +286,54 @@ test("server protocol, isolation, expiry, retries, admin and full progression", 
     },
   );
 });
+
+test("administrator adjusts remaining time while preserving answers and stage history", async () => {
+  await as(3, () => db.query("select admin_control('reset',43200)"));
+  const initial = await as(1, state);
+  const generation = initial.experiment.generation;
+  await as(1, () => write(1, "Existing draft", 0, generation, false));
+  await as(1, () =>
+    assert.rejects(
+      () => db.query("select admin_control('timer',60)"),
+      /NOT_AUTHORIZED/,
+    ),
+  );
+  for (const invalid of [null, 0, 604801]) {
+    await as(3, () =>
+      assert.rejects(
+        () => db.query("select admin_control('timer',$1)", [invalid]),
+        /INVALID_DURATION/,
+      ),
+    );
+  }
+  await as(3, () => db.query("select admin_control('timer',60)"));
+  const adjusted = await as(1, state);
+  assert.equal(adjusted.answers[0].body, "Existing draft");
+  assert.equal(adjusted.answers[0].revision, 1);
+  assert.equal(adjusted.experiment.generation, generation);
+  assert.equal(adjusted.stages[0].opened_at, initial.stages[0].opened_at);
+  const remaining =
+    Date.parse(adjusted.stages[0].deadline) - Date.parse(adjusted.server_time);
+  assert.ok(remaining > 58000 && remaining <= 60000);
+  await db.exec(
+    "update stages set deadline=clock_timestamp()-interval '1 second' where number=1",
+  );
+  await as(1, () =>
+    assert.rejects(
+      () => write(1, "After expiry", 1, generation, false),
+      /EXPIRED/,
+    ),
+  );
+  await as(3, () => db.query("select admin_control('timer',9000)"));
+  assert.equal(
+    (await as(1, () => write(1, "After extension", 1, generation, false)))
+      .outcome,
+    "saved",
+  );
+  const peer = await as(2, state);
+  assert.equal(peer.experiment.duration_seconds, 9000);
+  assert.equal(
+    peer.stages[0].deadline,
+    (await as(1, state)).stages[0].deadline,
+  );
+});
