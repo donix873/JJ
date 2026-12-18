@@ -9,6 +9,7 @@ import "@fontsource/manrope/800.css";
 import "@fontsource/silkscreen/400.css";
 import Geometry from "./Geometry";
 import "./style.css";
+const homePath = import.meta.env.BASE_URL;
 const philosophers = ["SOCRATES", "FRIEDRICH NIETZSCHE", "ARTHUR SCHOPENHAUER"];
 const questions = [
   "Егер ҰБТ адамның білімін бағалау үшін жасалса, неге кейде бір ғана емтихан нәтижесі адамның болашағына соншалықты үлкен әсер етеді?",
@@ -35,7 +36,7 @@ function Button({ children, ...props }) {
 }
 function App() {
   const [page, setPage] = useState(
-    location.pathname === "/admin" ? "admin" : "welcome",
+    /\/admin\/?$/.test(location.pathname) ? "admin" : "welcome",
   );
   const [session, setSession] = useState(null),
     [ready, setReady] = useState(!configured);
@@ -62,7 +63,7 @@ function App() {
   return (
     <>
       <header>
-        <a className="brand" href="/">
+        <a className="brand" href={homePath}>
           B<span className="brand-mark">/</span>A{" "}
           <small>BEYOND THE ANSWER</small>
         </a>
@@ -84,13 +85,13 @@ function App() {
                   e.currentTarget.parentElement.open = false;
               }}
             >
-              <a href="/">
+              <a href={homePath}>
                 Басты бет <span>↗</span>
               </a>
-              <a href="/#protocol">
+              <a href={`${homePath}#protocol`}>
                 Хаттама туралы <span>↗</span>
               </a>
-              <a href="/#idea">
+              <a href={`${homePath}#idea`}>
                 Эксперимент мәні <span>↗</span>
               </a>
             </nav>
@@ -128,8 +129,8 @@ function App() {
       </main>
       <footer>
         <div className="footer-links">
-          <a href="/#protocol">ХАТТАМА</a>
-          <a href="/#idea">ЖОБА ТУРАЛЫ</a>
+          <a href={`${homePath}#protocol`}>ХАТТАМА</a>
+          <a href={`${homePath}#idea`}>ЖОБА ТУРАЛЫ</a>
         </div>
         <span>© {new Date().getFullYear()} BEYOND THE ANSWER</span>
         <span>PROTOCOL 002 — LOCKED</span>
