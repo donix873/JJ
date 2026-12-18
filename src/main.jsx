@@ -455,7 +455,7 @@ function Dashboard({ session }) {
     alive.current = true;
     refresh();
     const channel = supabase
-      .channel(`protocol-${session.user.id}`)
+      .channel(`protocol-${session.user.id}-${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "experiment" },

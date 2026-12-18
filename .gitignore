@@ -4,3 +4,5 @@ dist/
 .env.*
 !.env.example
 artifacts/
+supabase/.temp/
+supabase/.branches/
